@@ -15,6 +15,7 @@ model User {
     verifiedForget Boolean?
 
     verifiedEmail Boolean @default(false)
+    isSuspended   Boolean @default(false)
 
     // কাস্টমারের পছন্দের লিড ক্যাটাগরি ও এলাকা (Figma: What leads interest you?)
     leadTypes        String[] @default([])

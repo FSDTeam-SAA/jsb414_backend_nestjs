@@ -22,6 +22,7 @@ import { CreateDeletionRequestDto } from './dto/create-deletion-request.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
 import { DeletionRequestQueryDto } from './dto/deletion-request-query.dto';
 import { ReviewDeletionRequestDto } from './dto/review-deletion-request.dto';
+import { SuspendCustomerDto } from './dto/suspend-customer.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateInterestsDto } from './dto/update-interests.dto';
 
@@ -96,6 +97,7 @@ export class UserService {
       photo: u.photo,
       role: u.role,
       verifiedEmail: u.verifiedEmail,
+      isSuspended: Boolean(u.isSuspended),
       walletBalance: Number(u.walletBalance || 0),
       membership: u.userSubscribes?.[0]?.subscribe?.title || 'Free',
       membershipPlanId: u.userSubscribes?.[0]?.subscribe?.id || null,
@@ -115,6 +117,42 @@ export class UserService {
         page,
         limit,
       },
+    };
+  }
+
+  async toggleCustomerSuspension(
+    customerId: string,
+    dto?: SuspendCustomerDto,
+  ) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: customerId },
+      select: publicUserSelect,
+    });
+
+    if (!user) {
+      throw new NotFoundException('Customer not found');
+    }
+
+    if (user.role !== 'user') {
+      throw new BadRequestException(
+        'Only customer accounts can be suspended from this endpoint',
+      );
+    }
+
+    const nextSuspended =
+      dto?.isSuspended !== undefined ? dto.isSuspended : !user.isSuspended;
+
+    const updated = await this.prisma.user.update({
+      where: { id: customerId },
+      data: { isSuspended: nextSuspended },
+      select: publicUserSelect,
+    });
+
+    return {
+      message: nextSuspended
+        ? 'Customer suspended successfully'
+        : 'Customer reactivated successfully',
+      data: updated,
     };
   }
 
@@ -588,6 +626,7 @@ export class UserService {
         photo: user.photo,
         role: user.role,
         verifiedEmail: user.verifiedEmail,
+        isSuspended: Boolean(user.isSuspended),
         leadTypes: user.leadTypes,
         interestedStates: user.interestedStates,
         interestedCities: user.interestedCities,

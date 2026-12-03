@@ -36,6 +36,7 @@ import { CreateDeletionRequestDto } from './dto/create-deletion-request.dto';
 import { DeleteAccountDto } from './dto/delete-account.dto';
 import { DeletionRequestQueryDto } from './dto/deletion-request-query.dto';
 import { ReviewDeletionRequestDto } from './dto/review-deletion-request.dto';
+import { SuspendCustomerDto } from './dto/suspend-customer.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { UpdateInterestsDto } from './dto/update-interests.dto';
 import { UserService } from './user.service';
@@ -368,6 +369,21 @@ export class UserController {
       message: 'Customer details fetched successfully',
       data: result,
     };
+  }
+
+  @Patch('customer/:id/suspend')
+  @UseGuards(AuthGuard('admin', 'superadmin'), PermissionsGuard)
+  @RequirePermissions('CUSTOMERS')
+  @ApiBearerAuth('access-token')
+  @ApiOperation({
+    summary: 'Admin suspends or reactivates a customer account',
+  })
+  @HttpCode(HttpStatus.OK)
+  async toggleCustomerSuspension(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SuspendCustomerDto,
+  ) {
+    return this.userService.toggleCustomerSuspension(id, dto);
   }
 
   @Get(':id')

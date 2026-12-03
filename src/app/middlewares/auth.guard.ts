@@ -65,6 +65,11 @@ export function AuthGuard(...roles: string[]): Type<CanActivate> {
       if (!user || decoded.passwordVersion !== passwordVersion(user.password)) {
         throw new UnauthorizedException('Please login again');
       }
+      if (user.isSuspended) {
+        throw new ForbiddenException(
+          'Your account has been suspended. Please contact support.',
+        );
+      }
       if (roles.length && !roles.includes(user.role))
         throw new ForbiddenException('Forbidden');
       request.user = {

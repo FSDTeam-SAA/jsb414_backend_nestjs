@@ -7,6 +7,7 @@ export const publicUserSelect = {
   photo: true,
   role: true,
   verifiedEmail: true,
+  isSuspended: true,
   leadTypes: true,
   interestedStates: true,
   interestedCities: true,

@@ -1,7 +1,9 @@
 import {
+  BadRequestException,
   ExecutionContext,
   ForbiddenException,
   HttpException,
+  NotFoundException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { PrismaService } from '../../../prisma/prisma.service';
@@ -626,6 +628,62 @@ describe('UserService - Admin Role & Permissions', () => {
           }),
         );
       });
+    });
+  });
+
+  describe('toggleCustomerSuspension', () => {
+    it('throws NotFoundException when customer does not exist', async () => {
+      db.user.findUnique.mockResolvedValueOnce(null);
+
+      await expect(
+        service.toggleCustomerSuspension('missing-id', {}),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('throws BadRequestException when target user is not a customer', async () => {
+      db.user.findUnique.mockResolvedValueOnce({
+        id: 'admin-1',
+        role: 'admin',
+        isSuspended: false,
+      });
+
+      await expect(
+        service.toggleCustomerSuspension('admin-1', {}),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('suspends an active customer and reactivates when toggled again', async () => {
+      db.user.findUnique.mockResolvedValueOnce({
+        id: 'cust-1',
+        role: 'user',
+        isSuspended: false,
+      });
+
+      const suspendedRes = await service.toggleCustomerSuspension('cust-1', {});
+      expect(suspendedRes.message).toBe('Customer suspended successfully');
+      expect(db.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'cust-1' },
+          data: { isSuspended: true },
+        }),
+      );
+
+      db.user.findUnique.mockResolvedValueOnce({
+        id: 'cust-1',
+        role: 'user',
+        isSuspended: true,
+      });
+
+      const reactivatedRes = await service.toggleCustomerSuspension('cust-1', {
+        isSuspended: false,
+      });
+      expect(reactivatedRes.message).toBe('Customer reactivated successfully');
+      expect(db.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'cust-1' },
+          data: { isSuspended: false },
+        }),
+      );
     });
   });
 });

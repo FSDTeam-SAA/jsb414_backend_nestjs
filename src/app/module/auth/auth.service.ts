@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -271,6 +272,11 @@ export class AuthService {
         HttpStatus.UNAUTHORIZED,
       );
     }
+    if (user.isSuspended) {
+      throw new ForbiddenException(
+        'Your account has been suspended. Please contact support.',
+      );
+    }
     const accessToken = this.signToken(user, 'access');
     const refreshToken = this.signToken(user, 'refresh');
     res.cookie('refreshToken', refreshToken, {
@@ -309,6 +315,11 @@ export class AuthService {
     });
     if (!user || payload.passwordVersion !== passwordVersion(user.password)) {
       throw new UnauthorizedException('Please login again');
+    }
+    if (user.isSuspended) {
+      throw new ForbiddenException(
+        'Your account has been suspended. Please contact support.',
+      );
     }
     const safeUser = await this.prisma.user.findUnique({
       where: { id: user.id },

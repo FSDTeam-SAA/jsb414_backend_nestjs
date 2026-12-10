@@ -686,6 +686,84 @@ describe('UserService - Admin Role & Permissions', () => {
       );
     });
   });
+
+  describe('update (Admin updates customer profile)', () => {
+    it('throws NotFoundException / 404 when customer does not exist', async () => {
+      db.user.findUnique.mockResolvedValueOnce(null);
+
+      await expect(
+        service.update('missing-id', { firstName: 'Jane' }),
+      ).rejects.toThrow(HttpException);
+    });
+
+    it('throws BadRequestException when target user is not a customer', async () => {
+      db.user.findUnique.mockResolvedValueOnce({
+        id: 'admin-1',
+        role: 'admin',
+        email: 'admin@example.com',
+      });
+
+      await expect(
+        service.update('admin-1', { firstName: 'Jane' }),
+      ).rejects.toThrow(BadRequestException);
+    });
+
+    it('throws 400 when changing email to one already used by another user', async () => {
+      db.user.findUnique
+        .mockResolvedValueOnce({
+          id: 'cust-1',
+          role: 'user',
+          email: 'old@example.com',
+        })
+        .mockResolvedValueOnce({
+          id: 'cust-2',
+          email: 'taken@example.com',
+        });
+
+      await expect(
+        service.update('cust-1', { email: 'TAKEN@example.com' }),
+      ).rejects.toThrow('Email already in use');
+    });
+
+    it('updates customer profile details, verification, suspension, and interests', async () => {
+      db.user.findUnique
+        .mockResolvedValueOnce({
+          id: 'cust-1',
+          role: 'user',
+          email: 'old@example.com',
+        })
+        .mockResolvedValueOnce(null);
+
+      await service.update('cust-1', {
+        firstName: 'John',
+        lastName: 'Updated',
+        email: 'new@example.com',
+        phoneNumber: '+1 555 222 3333',
+        verifiedEmail: true,
+        isSuspended: false,
+        leadTypes: ['Foreclosure'],
+        interestedStates: ['FL', 'TX'],
+        interestedCities: ['Miami'],
+      });
+
+      expect(db.user.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'cust-1' },
+          data: {
+            firstName: 'John',
+            lastName: 'Updated',
+            email: 'new@example.com',
+            phoneNumber: '+1 555 222 3333',
+            verifiedEmail: true,
+            isSuspended: false,
+            leadTypes: ['Foreclosure'],
+            interestedStates: ['FL', 'TX'],
+            interestedCities: ['Miami'],
+          },
+        }),
+      );
+    });
+  });
 });
 
 describe('PermissionsGuard', () => {

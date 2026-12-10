@@ -1143,18 +1143,49 @@ export class OrderService {
   // ৮. অ্যাডমিনের জন্য সকল ব্যাড লিড রিকোয়েস্টের তালিকা
   async getAllBadLeadRequestsAdmin(params: IFilterParams, options: IOptions) {
     const { page, limit, skip, sortBy, sortOrder } = paginationHelper(options);
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
 
     const andConditions: any[] = [];
-    if (params.status) {
+    if (params.status && params.status !== 'ALL') {
       andConditions.push({ status: params.status });
     }
     if (params.reason) {
       andConditions.push({ reason: params.reason });
     }
+    if (params.searchTerm) {
+      const term = String(params.searchTerm).trim();
+      if (term) {
+        const orConditions: any[] = [
+          { reason: { contains: term, mode: 'insensitive' } },
+          { explanation: { contains: term, mode: 'insensitive' } },
+          { user: { firstName: { contains: term, mode: 'insensitive' } } },
+          { user: { lastName: { contains: term, mode: 'insensitive' } } },
+          { user: { email: { contains: term, mode: 'insensitive' } } },
+          { lead: { propertyAddress: { contains: term, mode: 'insensitive' } } },
+          { lead: { city: { contains: term, mode: 'insensitive' } } },
+          { lead: { state: { contains: term, mode: 'insensitive' } } },
+        ];
+        const digitsOnly = term.replace(/[^0-9]/g, '');
+        if (digitsOnly) {
+          const parsedLeadNum = Number(digitsOnly);
+          if (Number.isSafeInteger(parsedLeadNum) && parsedLeadNum > 0) {
+            orConditions.push({ lead: { leadNumber: parsedLeadNum } });
+          }
+        }
+        andConditions.push({ OR: orConditions });
+      }
+    }
 
     const where = andConditions.length > 0 ? { AND: andConditions } : {};
 
-    const [requests, total] = await Promise.all([
+    const [
+      requests,
+      total,
+      pendingCount,
+      approvedThisMonthCount,
+      rejectedThisMonthCount,
+    ] = await Promise.all([
       this.prisma.badLeadRequest.findMany({
         where,
         skip,
@@ -1169,23 +1200,95 @@ export class OrderService {
               firstName: true,
               lastName: true,
               email: true,
+              phoneNumber: true,
+              photo: true,
+              verifiedEmail: true,
+              isSuspended: true,
+              createdAt: true,
+              updatedAt: true,
+              userSubscribes: {
+                where: {
+                  status: { in: ['ACTIVE', 'CANCELLED'] },
+                  startDate: { lte: now },
+                  endDate: { gt: now },
+                },
+                orderBy: { endDate: 'desc' },
+                take: 1,
+                include: {
+                  subscribe: {
+                    select: { title: true },
+                  },
+                },
+              },
             },
           },
           lead: {
             select: {
               id: true,
               leadNumber: true,
+              firstName: true,
+              lastName: true,
               propertyAddress: true,
               city: true,
               state: true,
+              zipcode: true,
+              propertyType: true,
+              estValue: true,
+              estEquity: true,
               phoneNumbers: true,
               emailAddresses: true,
+              createdAt: true,
+              category: {
+                select: { id: true, name: true },
+              },
             },
           },
         },
       }),
       this.prisma.badLeadRequest.count({ where }),
+      this.prisma.badLeadRequest.count({ where: { status: 'PENDING' } }),
+      this.prisma.badLeadRequest.count({
+        where: { status: 'APPROVED', reviewedAt: { gte: startOfMonth } },
+      }),
+      this.prisma.badLeadRequest.count({
+        where: { status: 'REJECTED', reviewedAt: { gte: startOfMonth } },
+      }),
     ]);
+
+    const formatted = requests.map((req: any) => {
+      const u = req.user;
+      const membership = u?.userSubscribes?.[0]?.subscribe?.title || 'Free';
+      return {
+        ...req,
+        creditReturned:
+          req.creditReturned != null ? Number(req.creditReturned) : null,
+        membership,
+        user: u
+          ? {
+              id: u.id,
+              firstName: u.firstName,
+              lastName: u.lastName,
+              email: u.email,
+              phoneNumber: u.phoneNumber,
+              photo: u.photo,
+              verifiedEmail: u.verifiedEmail,
+              isSuspended: Boolean(u.isSuspended),
+              createdAt: u.createdAt,
+              updatedAt: u.updatedAt,
+              membership,
+            }
+          : null,
+        lead: req.lead
+          ? {
+              ...req.lead,
+              estValue:
+                req.lead.estValue != null ? Number(req.lead.estValue) : null,
+              estEquity:
+                req.lead.estEquity != null ? Number(req.lead.estEquity) : null,
+            }
+          : null,
+      };
+    });
 
     return {
       meta: {
@@ -1194,7 +1297,12 @@ export class OrderService {
         total,
         totalPage: Math.ceil(total / limit),
       },
-      data: requests,
+      summary: {
+        pending: pendingCount,
+        approvedThisMonth: approvedThisMonthCount,
+        rejectedThisMonth: rejectedThisMonthCount,
+      },
+      data: formatted,
     };
   }
 

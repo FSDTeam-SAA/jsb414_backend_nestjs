@@ -37,7 +37,7 @@ import { DeleteAccountDto } from './dto/delete-account.dto';
 import { DeletionRequestQueryDto } from './dto/deletion-request-query.dto';
 import { ReviewDeletionRequestDto } from './dto/review-deletion-request.dto';
 import { SuspendCustomerDto } from './dto/suspend-customer.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
+import { AdminUpdateUserDto, UpdateUserDto } from './dto/update-user.dto';
 import { UpdateInterestsDto } from './dto/update-interests.dto';
 import { UserService } from './user.service';
 import { UserQueryDto } from './dto/user-query.dto';
@@ -405,16 +405,19 @@ export class UserController {
   @Patch(':id')
   @UseGuards(AuthGuard('admin', 'superadmin'), PermissionsGuard)
   @RequirePermissions('CUSTOMERS')
+  @UseInterceptors(FileInterceptor('photo', fileUpload.uploadConfig))
+  @ApiConsumes('multipart/form-data', 'application/json')
   @ApiBearerAuth('access-token')
   @ApiOperation({
-    summary: 'update user by id (Admin)',
+    summary: 'update customer profile details by id (Admin)',
   })
   @HttpCode(HttpStatus.OK)
   async updateUser(
     @Param('id', ParseUUIDPipe) id: string,
-    @Body() updateUserDto: UpdateUserDto,
+    @Body() updateUserDto: AdminUpdateUserDto,
+    @UploadedFile() file?: Express.Multer.File,
   ) {
-    const result = await this.userService.update(id, updateUserDto);
+    const result = await this.userService.update(id, updateUserDto, file);
 
     return {
       message: 'user updated successfully',

@@ -185,13 +185,13 @@ export class OrderController {
   // ৮. অ্যাডমিনের জন্য সকল ব্যাড লিড রিকোয়েস্টের তালিকা
   @Get('admin/bad-lead-requests')
   @UseGuards(AuthGuard('admin', 'superadmin'), PermissionsGuard)
-  @RequirePermissions('SUPPORT')
+  @RequirePermissions('LEADS', 'ORDERS', 'SUPPORT')
   @ApiOperation({
     summary: 'Admin lists all Bad Lead / Credit Requests',
   })
   @HttpCode(HttpStatus.OK)
   async getAllBadLeadRequestsAdmin(@Query() query: any) {
-    const filters = pick(query, ['status', 'reason']);
+    const filters = pick(query, ['status', 'reason', 'searchTerm']);
     const options = pick(query, ['page', 'limit', 'sortBy', 'sortOrder']);
     const result = await this.orderService.getAllBadLeadRequestsAdmin(
       filters,
@@ -200,6 +200,7 @@ export class OrderController {
     return {
       message: 'Bad lead requests fetched successfully',
       meta: result.meta,
+      summary: result.summary,
       data: result.data,
     };
   }
@@ -207,7 +208,7 @@ export class OrderController {
   // ৯. অ্যাডমিন কর্তৃক ব্যাড লিড রিকোয়েস্ট অ্যাপ্রুভ বা রিজেক্ট করা
   @Patch('admin/bad-lead-request/:id/review')
   @UseGuards(AuthGuard('admin', 'superadmin'), PermissionsGuard)
-  @RequirePermissions('SUPPORT')
+  @RequirePermissions('LEADS', 'ORDERS', 'SUPPORT')
   @ApiOperation({
     summary:
       'Admin approves (returns account credit to wallet) or rejects a Bad Lead Request',

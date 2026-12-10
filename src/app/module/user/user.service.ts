@@ -23,7 +23,7 @@ import { DeleteAccountDto } from './dto/delete-account.dto';
 import { DeletionRequestQueryDto } from './dto/deletion-request-query.dto';
 import { ReviewDeletionRequestDto } from './dto/review-deletion-request.dto';
 import { SuspendCustomerDto } from './dto/suspend-customer.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
+import { AdminUpdateUserDto, UpdateUserDto } from './dto/update-user.dto';
 import { UpdateInterestsDto } from './dto/update-interests.dto';
 
 @Injectable()
@@ -98,6 +98,9 @@ export class UserService {
       role: u.role,
       verifiedEmail: u.verifiedEmail,
       isSuspended: Boolean(u.isSuspended),
+      leadTypes: u.leadTypes || [],
+      interestedStates: u.interestedStates || [],
+      interestedCities: u.interestedCities || [],
       walletBalance: Number(u.walletBalance || 0),
       membership: u.userSubscribes?.[0]?.subscribe?.title || 'Free',
       membershipPlanId: u.userSubscribes?.[0]?.subscribe?.id || null,
@@ -219,7 +222,11 @@ export class UserService {
     };
   }
 
-  async update(id: string, updateUserDto: UpdateUserDto) {
+  async update(
+    id: string,
+    updateUserDto: AdminUpdateUserDto,
+    file?: Express.Multer.File,
+  ) {
     const user = await this.prisma.user.findUnique({
       where: { id },
     });
@@ -228,22 +235,64 @@ export class UserService {
       throw new HttpException('User not found', HttpStatus.NOT_FOUND);
     }
 
-    if (updateUserDto.email && updateUserDto.email !== user.email) {
+    if (user.role !== 'user') {
+      throw new BadRequestException(
+        'Only customer accounts can be updated from this endpoint',
+      );
+    }
+
+    const normalizedEmail = updateUserDto.email
+      ? updateUserDto.email.toLowerCase().trim()
+      : undefined;
+
+    if (normalizedEmail && normalizedEmail !== user.email.toLowerCase()) {
       const existingEmail = await this.prisma.user.findUnique({
-        where: { email: updateUserDto.email },
+        where: { email: normalizedEmail },
       });
-      if (existingEmail) {
+      if (existingEmail && existingEmail.id !== id) {
         throw new HttpException('Email already in use', HttpStatus.BAD_REQUEST);
       }
     }
 
+    let photoUrl = updateUserDto.photo;
+    if (file) {
+      const uploadRes = await fileUpload.uploadToCloudinary(file);
+      photoUrl = uploadRes.url;
+    }
+
     const updateData: Record<string, any> = {};
-    if (updateUserDto.firstName) updateData.firstName = updateUserDto.firstName;
-    if (updateUserDto.lastName) updateData.lastName = updateUserDto.lastName;
-    if (updateUserDto.email) updateData.email = updateUserDto.email;
-    if (updateUserDto.phoneNumber !== undefined)
+    if (updateUserDto.firstName !== undefined) {
+      updateData.firstName = updateUserDto.firstName.trim();
+    }
+    if (updateUserDto.lastName !== undefined) {
+      updateData.lastName = updateUserDto.lastName.trim();
+    }
+    if (normalizedEmail !== undefined) {
+      updateData.email = normalizedEmail;
+    }
+    if (updateUserDto.phoneNumber !== undefined) {
       updateData.phoneNumber = updateUserDto.phoneNumber;
-    if (updateUserDto.photo) updateData.photo = updateUserDto.photo;
+    }
+    if (updateUserDto.removePhoto) {
+      updateData.photo = null;
+    } else if (photoUrl !== undefined) {
+      updateData.photo = photoUrl;
+    }
+    if (updateUserDto.verifiedEmail !== undefined) {
+      updateData.verifiedEmail = updateUserDto.verifiedEmail;
+    }
+    if (updateUserDto.isSuspended !== undefined) {
+      updateData.isSuspended = updateUserDto.isSuspended;
+    }
+    if (updateUserDto.leadTypes !== undefined) {
+      updateData.leadTypes = updateUserDto.leadTypes;
+    }
+    if (updateUserDto.interestedStates !== undefined) {
+      updateData.interestedStates = updateUserDto.interestedStates;
+    }
+    if (updateUserDto.interestedCities !== undefined) {
+      updateData.interestedCities = updateUserDto.interestedCities;
+    }
 
     const data = await this.prisma.user.update({
       where: { id },
@@ -288,7 +337,11 @@ export class UserService {
     if (updateUserDto.email) updateData.email = updateUserDto.email;
     if (updateUserDto.phoneNumber !== undefined)
       updateData.phoneNumber = updateUserDto.phoneNumber;
-    if (photoUrl) updateData.photo = photoUrl;
+    if (updateUserDto.removePhoto && !file) {
+      updateData.photo = null;
+    } else if (photoUrl) {
+      updateData.photo = photoUrl;
+    }
 
     const data = await this.prisma.user.update({
       where: { id: userId },

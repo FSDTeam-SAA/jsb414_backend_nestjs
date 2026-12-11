@@ -7,9 +7,12 @@ import {
   IsEnum,
   IsInt,
   IsNotEmpty,
+  IsNumber,
+  IsObject,
   IsOptional,
   IsString,
   Min,
+  ValidateIf,
 } from 'class-validator';
 import {
   LeadAvailability,
@@ -33,6 +36,51 @@ function transformStringArray({ value }: { value: any }): string[] {
   return [];
 }
 
+function toOptionalInt({ value }: { value: any }): number | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || String(value).trim() === '') return null;
+  const cleaned = String(value).replace(/[$,\s]/g, '');
+  const parsed = Number(cleaned);
+  return Number.isFinite(parsed) ? Math.round(parsed) : Number.NaN;
+}
+
+function toOptionalFloat({ value }: { value: any }): number | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || String(value).trim() === '') return null;
+  const cleaned = String(value).replace(/[%,\s]/g, '');
+  const parsed = Number(cleaned);
+  return Number.isFinite(parsed) ? parsed : Number.NaN;
+}
+
+function toOptionalDateString({
+  value,
+}: {
+  value: any;
+}): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || String(value).trim() === '') return null;
+  return String(value).trim();
+}
+
+function toOptionalJsonObject({
+  value,
+}: {
+  value: any;
+}): Record<string, any> | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  if (typeof value === 'object') return value;
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value);
+      return typeof parsed === 'object' && parsed !== null ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
 export class CreateLeadDto {
   @ApiProperty({
     example: 'd060fbee-39bc-44fe-ab7e-aaf5f12b806d',
@@ -46,9 +94,11 @@ export class CreateLeadDto {
     example: '2026-12-05T14:30:00.000Z',
     description: 'Lead or Auction Sale Date (ISO Date string)',
   })
+  @Transform(toOptionalDateString)
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsDateString({}, { message: 'saleDate must be a valid ISO date string' })
   @IsOptional()
-  saleDate?: string;
+  saleDate?: string | null;
 
   @ApiPropertyOptional({
     example: 'Notice of Default',
@@ -169,31 +219,34 @@ export class CreateLeadDto {
     example: 520000,
     description: 'Estimated property value',
   })
+  @Transform(toOptionalInt)
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsOptional()
-  @Type(() => Number)
   @IsInt({ message: 'estValue must be an integer' })
   @Min(0)
-  estValue?: number;
+  estValue?: number | null;
 
   @ApiPropertyOptional({
     example: 140000,
     description: 'Estimated equity amount',
   })
+  @Transform(toOptionalInt)
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsOptional()
-  @Type(() => Number)
   @IsInt({ message: 'estEquity must be an integer' })
   @Min(0)
-  estEquity?: number;
+  estEquity?: number | null;
 
   @ApiPropertyOptional({
     example: 380000,
     description: 'Mortgage loan balance',
   })
+  @Transform(toOptionalInt)
+  @ValidateIf((_, v) => v !== null && v !== undefined)
   @IsOptional()
-  @Type(() => Number)
   @IsInt({ message: 'mortgageBalance must be an integer' })
   @Min(0)
-  mortgageBalance?: number;
+  mortgageBalance?: number | null;
 
   @ApiPropertyOptional({
     example: 'Robert',
@@ -232,4 +285,195 @@ export class CreateLeadDto {
   @IsArray({ message: 'emailAddresses must be an array' })
   @IsString({ each: true, message: 'Each email address must be a string' })
   emailAddresses?: string[];
+
+  // Extended 62-field spreadsheet attributes
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  priority?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  apn?: string;
+
+  @ApiPropertyOptional()
+  @Transform(toOptionalInt)
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  yearBuilt?: number | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  whyCall?: string;
+
+  @ApiPropertyOptional()
+  @Transform(toOptionalDateString)
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsOptional()
+  @IsDateString()
+  nodRecorded?: string | null;
+
+  @ApiPropertyOptional()
+  @Transform(toOptionalDateString)
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsOptional()
+  @IsDateString()
+  currentDocDate?: string | null;
+
+  @ApiPropertyOptional()
+  @Transform(toOptionalInt)
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  pastDueAmount?: number | null;
+
+  @ApiPropertyOptional()
+  @Transform(toOptionalInt)
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  defaultedLoanAmount?: number | null;
+
+  @ApiPropertyOptional()
+  @Transform(toOptionalFloat)
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsOptional()
+  @IsNumber()
+  equityPercent?: number | null;
+
+  @ApiPropertyOptional()
+  @Transform(toOptionalInt)
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  loanAmount?: number | null;
+
+  @ApiPropertyOptional()
+  @Transform(toOptionalFloat)
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsOptional()
+  @IsNumber()
+  interestRate?: number | null;
+
+  @ApiPropertyOptional()
+  @Transform(toOptionalInt)
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  assessedValue?: number | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  owner2FirstName?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  owner2LastName?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  ownerAsRecorded?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  mailAddress?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  mailCity?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  mailState?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  mailZip?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  addressCheck?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  dial1Reaches?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  leadLabel?: string;
+
+  @ApiPropertyOptional()
+  @Transform(toOptionalJsonObject)
+  @ValidateIf((_, v) => v !== null && v !== undefined)
+  @IsOptional()
+  @IsObject()
+  phoneDetails?: Record<string, any> | null;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  topContact?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  owner1Match?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  owner2Match?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  owner1Relationship?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  foundOwner1Name?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  foundOwner2Name?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  ownerAge?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  relativesWithAges?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  unprovenCells?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  gradeReason?: string;
 }

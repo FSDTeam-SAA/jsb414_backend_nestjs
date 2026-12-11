@@ -10,8 +10,13 @@ import { fileUpload } from 'src/app/helper/fileUploder';
 import paginationHelper, { IOptions } from 'src/app/helper/pagenation';
 import { IFilterParams } from 'src/app/helper/pick';
 import { PrismaService } from 'src/prisma/prisma.service';
+import { Prisma } from '../../../../prisma/generated/prisma/client';
 import { CreateLeadDto } from './dto/create-lead.dto';
 import { UpdateLeadDto } from './dto/update-lead.dto';
+import {
+  parseAndMapSpreadsheetBuffer,
+  SPREADSHEET_62_FIELD_DEFS,
+} from './lead-spreadsheet.mapper';
 
 @Injectable()
 export class LeadService {
@@ -311,81 +316,227 @@ export class LeadService {
       imageUrl = updateLeadDto.propertyImage;
     }
 
+    const normalizeNullableText = (v?: string | null) =>
+      v === undefined ? undefined : v === null || v.trim() === '' ? null : v.trim();
+
     const updated = await this.prisma.lead.update({
       where: { id },
       data: {
         ...(updateLeadDto.categoryId && {
           categoryId: updateLeadDto.categoryId,
         }),
-        ...(updateLeadDto.saleDate && {
-          saleDate: new Date(updateLeadDto.saleDate),
-        }),
-        ...(updateLeadDto.stage !== undefined && {
-          stage: updateLeadDto.stage,
-        }),
-        ...(updateLeadDto.mortgageInformation !== undefined && {
-          mortgageInformation: updateLeadDto.mortgageInformation,
-        }),
-        ...(updateLeadDto.mortgageBalance !== undefined && {
-          mortgageBalance: updateLeadDto.mortgageBalance
-            ? Number(updateLeadDto.mortgageBalance)
+        ...(updateLeadDto.saleDate !== undefined && {
+          saleDate: updateLeadDto.saleDate
+            ? new Date(updateLeadDto.saleDate)
             : null,
         }),
+        ...(updateLeadDto.stage !== undefined && {
+          stage: normalizeNullableText(updateLeadDto.stage),
+        }),
+        ...(updateLeadDto.mortgageInformation !== undefined && {
+          mortgageInformation: normalizeNullableText(
+            updateLeadDto.mortgageInformation,
+          ),
+        }),
+        ...(updateLeadDto.mortgageBalance !== undefined && {
+          mortgageBalance:
+            updateLeadDto.mortgageBalance !== null
+              ? Number(updateLeadDto.mortgageBalance)
+              : null,
+        }),
         ...(updateLeadDto.source !== undefined && {
-          source: updateLeadDto.source,
+          source: updateLeadDto.source || existing.source,
         }),
         ...(updateLeadDto.availability && {
           availability: updateLeadDto.availability,
         }),
         ...(updateLeadDto.sharedLimit !== undefined && {
-          sharedLimit: updateLeadDto.sharedLimit
-            ? Number(updateLeadDto.sharedLimit)
-            : null,
+          sharedLimit:
+            updateLeadDto.sharedLimit !== null
+              ? Number(updateLeadDto.sharedLimit)
+              : null,
         }),
         ...(updateLeadDto.status !== undefined && {
           status: updateLeadDto.status,
         }),
-        ...(imageUrl !== undefined && { propertyImage: imageUrl }),
+        ...(imageUrl !== undefined && {
+          propertyImage: normalizeNullableText(imageUrl),
+        }),
         ...(updateLeadDto.propertyType !== undefined && {
-          propertyType: updateLeadDto.propertyType,
+          propertyType: normalizeNullableText(updateLeadDto.propertyType),
         }),
         ...(updateLeadDto.propertyAddress !== undefined && {
-          propertyAddress: updateLeadDto.propertyAddress,
+          propertyAddress: normalizeNullableText(updateLeadDto.propertyAddress),
         }),
         ...(updateLeadDto.unitNumber !== undefined && {
-          unitNumber: updateLeadDto.unitNumber,
+          unitNumber: normalizeNullableText(updateLeadDto.unitNumber),
         }),
-        ...(updateLeadDto.city !== undefined && { city: updateLeadDto.city }),
+        ...(updateLeadDto.city !== undefined && {
+          city: normalizeNullableText(updateLeadDto.city),
+        }),
         ...(updateLeadDto.state !== undefined && {
-          state: updateLeadDto.state,
+          state: normalizeNullableText(updateLeadDto.state),
         }),
         ...(updateLeadDto.zipcode !== undefined && {
-          zipcode: updateLeadDto.zipcode,
+          zipcode: normalizeNullableText(updateLeadDto.zipcode),
         }),
         ...(updateLeadDto.county !== undefined && {
-          county: updateLeadDto.county,
+          county: normalizeNullableText(updateLeadDto.county),
         }),
         ...(updateLeadDto.estValue !== undefined && {
-          estValue: updateLeadDto.estValue
-            ? Number(updateLeadDto.estValue)
-            : null,
+          estValue:
+            updateLeadDto.estValue !== null
+              ? Number(updateLeadDto.estValue)
+              : null,
         }),
         ...(updateLeadDto.estEquity !== undefined && {
-          estEquity: updateLeadDto.estEquity
-            ? Number(updateLeadDto.estEquity)
-            : null,
+          estEquity:
+            updateLeadDto.estEquity !== null
+              ? Number(updateLeadDto.estEquity)
+              : null,
         }),
         ...(updateLeadDto.firstName !== undefined && {
-          firstName: updateLeadDto.firstName,
+          firstName: normalizeNullableText(updateLeadDto.firstName),
         }),
         ...(updateLeadDto.lastName !== undefined && {
-          lastName: updateLeadDto.lastName,
+          lastName: normalizeNullableText(updateLeadDto.lastName),
         }),
         ...(updateLeadDto.phoneNumbers !== undefined && {
           phoneNumbers: updateLeadDto.phoneNumbers,
         }),
         ...(updateLeadDto.emailAddresses !== undefined && {
           emailAddresses: updateLeadDto.emailAddresses,
+        }),
+        ...(updateLeadDto.priority !== undefined && {
+          priority: normalizeNullableText(updateLeadDto.priority),
+        }),
+        ...(updateLeadDto.apn !== undefined && {
+          apn: normalizeNullableText(updateLeadDto.apn),
+        }),
+        ...(updateLeadDto.yearBuilt !== undefined && {
+          yearBuilt:
+            updateLeadDto.yearBuilt !== null
+              ? Number(updateLeadDto.yearBuilt)
+              : null,
+        }),
+        ...(updateLeadDto.whyCall !== undefined && {
+          whyCall: normalizeNullableText(updateLeadDto.whyCall),
+        }),
+        ...(updateLeadDto.nodRecorded !== undefined && {
+          nodRecorded: updateLeadDto.nodRecorded
+            ? new Date(updateLeadDto.nodRecorded)
+            : null,
+        }),
+        ...(updateLeadDto.currentDocDate !== undefined && {
+          currentDocDate: updateLeadDto.currentDocDate
+            ? new Date(updateLeadDto.currentDocDate)
+            : null,
+        }),
+        ...(updateLeadDto.pastDueAmount !== undefined && {
+          pastDueAmount:
+            updateLeadDto.pastDueAmount !== null
+              ? Number(updateLeadDto.pastDueAmount)
+              : null,
+        }),
+        ...(updateLeadDto.defaultedLoanAmount !== undefined && {
+          defaultedLoanAmount:
+            updateLeadDto.defaultedLoanAmount !== null
+              ? Number(updateLeadDto.defaultedLoanAmount)
+              : null,
+        }),
+        ...(updateLeadDto.equityPercent !== undefined && {
+          equityPercent:
+            updateLeadDto.equityPercent !== null
+              ? Number(updateLeadDto.equityPercent)
+              : null,
+        }),
+        ...(updateLeadDto.loanAmount !== undefined && {
+          loanAmount:
+            updateLeadDto.loanAmount !== null
+              ? Number(updateLeadDto.loanAmount)
+              : null,
+        }),
+        ...(updateLeadDto.interestRate !== undefined && {
+          interestRate:
+            updateLeadDto.interestRate !== null
+              ? Number(updateLeadDto.interestRate)
+              : null,
+        }),
+        ...(updateLeadDto.assessedValue !== undefined && {
+          assessedValue:
+            updateLeadDto.assessedValue !== null
+              ? Number(updateLeadDto.assessedValue)
+              : null,
+        }),
+        ...(updateLeadDto.owner2FirstName !== undefined && {
+          owner2FirstName: normalizeNullableText(updateLeadDto.owner2FirstName),
+        }),
+        ...(updateLeadDto.owner2LastName !== undefined && {
+          owner2LastName: normalizeNullableText(updateLeadDto.owner2LastName),
+        }),
+        ...(updateLeadDto.ownerAsRecorded !== undefined && {
+          ownerAsRecorded: normalizeNullableText(updateLeadDto.ownerAsRecorded),
+        }),
+        ...(updateLeadDto.mailAddress !== undefined && {
+          mailAddress: normalizeNullableText(updateLeadDto.mailAddress),
+        }),
+        ...(updateLeadDto.mailCity !== undefined && {
+          mailCity: normalizeNullableText(updateLeadDto.mailCity),
+        }),
+        ...(updateLeadDto.mailState !== undefined && {
+          mailState: normalizeNullableText(updateLeadDto.mailState),
+        }),
+        ...(updateLeadDto.mailZip !== undefined && {
+          mailZip: normalizeNullableText(updateLeadDto.mailZip),
+        }),
+        ...(updateLeadDto.addressCheck !== undefined && {
+          addressCheck: normalizeNullableText(updateLeadDto.addressCheck),
+        }),
+        ...(updateLeadDto.dial1Reaches !== undefined && {
+          dial1Reaches: normalizeNullableText(updateLeadDto.dial1Reaches),
+        }),
+        ...(updateLeadDto.leadLabel !== undefined && {
+          leadLabel: normalizeNullableText(updateLeadDto.leadLabel),
+        }),
+        ...(updateLeadDto.phoneDetails !== undefined && {
+          phoneDetails:
+            updateLeadDto.phoneDetails === null
+              ? Prisma.JsonNull
+              : (updateLeadDto.phoneDetails as unknown as Prisma.InputJsonValue),
+        }),
+        ...(updateLeadDto.topContact !== undefined && {
+          topContact: normalizeNullableText(updateLeadDto.topContact),
+        }),
+        ...(updateLeadDto.owner1Match !== undefined && {
+          owner1Match: normalizeNullableText(updateLeadDto.owner1Match),
+        }),
+        ...(updateLeadDto.owner2Match !== undefined && {
+          owner2Match: normalizeNullableText(updateLeadDto.owner2Match),
+        }),
+        ...(updateLeadDto.owner1Relationship !== undefined && {
+          owner1Relationship: normalizeNullableText(
+            updateLeadDto.owner1Relationship,
+          ),
+        }),
+        ...(updateLeadDto.foundOwner1Name !== undefined && {
+          foundOwner1Name: normalizeNullableText(updateLeadDto.foundOwner1Name),
+        }),
+        ...(updateLeadDto.foundOwner2Name !== undefined && {
+          foundOwner2Name: normalizeNullableText(updateLeadDto.foundOwner2Name),
+        }),
+        ...(updateLeadDto.ownerAge !== undefined && {
+          ownerAge: normalizeNullableText(updateLeadDto.ownerAge),
+        }),
+        ...(updateLeadDto.relativesWithAges !== undefined && {
+          relativesWithAges: normalizeNullableText(
+            updateLeadDto.relativesWithAges,
+          ),
+        }),
+        ...(updateLeadDto.unprovenCells !== undefined && {
+          unprovenCells: normalizeNullableText(updateLeadDto.unprovenCells),
+        }),
+        ...(updateLeadDto.gradeReason !== undefined && {
+          gradeReason: normalizeNullableText(updateLeadDto.gradeReason),
         }),
       },
       include: {
@@ -426,7 +577,118 @@ export class LeadService {
     });
   }
 
-  // 6. বাল্ক আপলোড (সহজ, পরিষ্কার ও আপসার্ট লজিক)
+  // 6. প্রিভিউ (৬২-ফিল্ড কলাম ম্যাপিং ও রো ডেটা প্রিভিউ — ডাটাবেজে সেভ না করে)
+  async previewBulkUploadLeads(
+    file: Express.Multer.File,
+    defaultCategoryId?: string,
+  ) {
+    if (!file || !file.buffer) {
+      throw new BadRequestException('A CSV or Excel file is required');
+    }
+
+    const parsed = parseAndMapSpreadsheetBuffer(
+      file.buffer,
+      file.originalname,
+    );
+
+    if (!parsed.rows || parsed.rows.length === 0) {
+      throw new BadRequestException('The uploaded file contains no data rows');
+    }
+
+    const hasAnyCategoryInFile = parsed.rows.some((r) => Boolean(r.rawCategory));
+    const warnings: string[] = [];
+
+    if (!hasAnyCategoryInFile && !defaultCategoryId) {
+      warnings.push(
+        'No Category column detected in this file. Please select a Default Category above before importing.',
+      );
+    }
+
+    if (parsed.unmatchedHeaders.length > 0) {
+      warnings.push(
+        `${parsed.unmatchedHeaders.length} unrecognized column(s) found: ${parsed.unmatchedHeaders.join(', ')}.`,
+      );
+    }
+
+    const mappedFieldsCount = parsed.columnMappings.filter(
+      (m) => m.status === 'mapped',
+    ).length;
+    const missingFieldsCount =
+      SPREADSHEET_62_FIELD_DEFS.length - mappedFieldsCount;
+
+    const previewRows = parsed.rows.slice(0, 25).map((row) => {
+      const hasAddress = Boolean(
+        row.propertyAddress && row.city && (row.state || row.zipcode),
+      );
+      const hasContact = Boolean(
+        row.phoneNumbers.length > 0 || row.emailAddresses.length > 0,
+      );
+      return {
+        rowNumber: row.rowNumber,
+        classification: hasAddress && hasContact ? 'SELLABLE' : 'NEEDS_REVIEW',
+        rawCategory: row.rawCategory || null,
+        propertyAddress: row.propertyAddress || null,
+        unitNumber: row.unitNumber || null,
+        city: row.city || null,
+        county: row.county || null,
+        state: row.state || null,
+        zipcode: row.zipcode || null,
+        propertyType: row.propertyType || null,
+        propertyImage: row.propertyImage || null,
+        availability: row.availability,
+        sharedLimit: row.sharedLimit ?? null,
+        source: row.source || null,
+        stage: row.stage || null,
+        saleDate: row.saleDate ? row.saleDate.toISOString().slice(0, 10) : null,
+        mortgageInformation: row.mortgageInformation || null,
+        mortgageBalance: row.mortgageBalance ?? null,
+        firstName: row.firstName || null,
+        lastName: row.lastName || null,
+        owner2FirstName: row.owner2FirstName || null,
+        owner2LastName: row.owner2LastName || null,
+        estValue: row.estValue ?? null,
+        estEquity: row.estEquity ?? null,
+        equityPercent: row.equityPercent ?? null,
+        loanAmount: row.loanAmount ?? null,
+        interestRate: row.interestRate ?? null,
+        assessedValue: row.assessedValue ?? null,
+        pastDueAmount: row.pastDueAmount ?? null,
+        defaultedLoanAmount: row.defaultedLoanAmount ?? null,
+        nodRecorded: row.nodRecorded ? row.nodRecorded.toISOString().slice(0, 10) : null,
+        currentDocDate: row.currentDocDate
+          ? row.currentDocDate.toISOString().slice(0, 10)
+          : null,
+        whyCall: row.whyCall || null,
+        priority: row.priority || null,
+        status: row.status,
+        apn: row.apn || null,
+        yearBuilt: row.yearBuilt ?? null,
+        phoneNumbers: row.phoneNumbers,
+        phoneDetails: row.phoneDetails,
+        emailAddresses: row.emailAddresses,
+        topContact: row.topContact || null,
+        gradeReason: row.gradeReason || null,
+        mappedValues: row.mappedValues,
+      };
+    });
+
+    return {
+      sheetName: parsed.sheetName,
+      totalRows: parsed.totalRows,
+      totalTargetFields: SPREADSHEET_62_FIELD_DEFS.length,
+      mappedFieldsCount,
+      missingFieldsCount,
+      detectedHeaders: parsed.detectedHeaders,
+      columnMappings: parsed.columnMappings,
+      legacyMappings: parsed.legacyMappings,
+      matchedLegacyColumns: parsed.matchedLegacyColumns,
+      unmatchedHeaders: parsed.unmatchedHeaders,
+      warnings,
+      previewRows,
+    };
+  }
+
+  // 6.1 বাল্ক আপলোড (সহজ, পরিষ্কার ও আপসার্ট লজিক — সম্পূর্ণ ৬২ ফিল্ড সাপোর্টসহ)
   async bulkUploadLeads(
     file: Express.Multer.File,
     adminId: string,
@@ -436,7 +698,11 @@ export class LeadService {
       throw new BadRequestException('A CSV or Excel file is required');
     }
 
-    const rows = this.parseSpreadsheetFile(file);
+    const parsed = parseAndMapSpreadsheetBuffer(
+      file.buffer,
+      file.originalname,
+    );
+    const rows = parsed.rows;
     if (!rows || rows.length === 0) {
       throw new BadRequestException('The uploaded file contains no data rows');
     }
@@ -453,28 +719,28 @@ export class LeadService {
     }
 
     // ২. ডুপ্লিকেট চেকের জন্য ফাইলের ঠিকানাগুলো সংগ্রহ করা
-    const addressList: string[] = [];
-    for (const row of rows) {
-      const addr = this.getFieldValue(row, [
-        'propertyaddress',
-        'property_address',
-        'address',
-        'street',
-      ]);
-      if (addr) addressList.push(addr);
-    }
+    const addressList = Array.from(
+      new Set(
+        rows
+          .map((r) => r.propertyAddress)
+          .filter((addr): addr is string => Boolean(addr)),
+      ),
+    );
 
     // ডেটাবেজে ইতিমধ্যে থাকা একই ঠিকানার লিড খুঁজে বের করা
-    const existingLeads = await this.prisma.lead.findMany({
-      where: {
-        propertyAddress: { in: addressList },
-      },
-      select: {
-        id: true,
-        propertyAddress: true,
-        zipcode: true,
-      },
-    });
+    const existingLeads =
+      addressList.length > 0
+        ? await this.prisma.lead.findMany({
+            where: {
+              propertyAddress: { in: addressList },
+            },
+            select: {
+              id: true,
+              propertyAddress: true,
+              zipcode: true,
+            },
+          })
+        : [];
 
     const normalizeKey = (address?: string | null, zip?: string | null) =>
       `${(address || '').trim().toLowerCase()}_${(zip || '').trim().toLowerCase()}`;
@@ -496,14 +762,11 @@ export class LeadService {
     const errors: Array<{ row: number; error: string }> = [];
 
     // ৩. প্রতিটি রো প্রসেস করা
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i];
-      const rowNum = i + 2;
+    for (const row of rows) {
+      const rowNum = row.rowNumber;
 
       // ক. ক্যাটাগরি ম্যাচিং (Case-insensitive)
-      let categoryId =
-        this.getFieldValue(row, ['categoryid', 'category_id', 'category']) ||
-        defaultCategoryId;
+      let categoryId = row.rawCategory || defaultCategoryId;
 
       if (categoryId && !categoryIdSet.has(categoryId)) {
         const matched = categoryMapByName.get(categoryId.trim().toLowerCase());
@@ -514,11 +777,7 @@ export class LeadService {
 
       // যদি ফাইলে নতুন কোনো ক্যাটাগরির নাম থাকে, অটো-ক্রিয়েট করবে যাতে এরর না খায়
       if (!categoryId || !categoryIdSet.has(categoryId)) {
-        const rawCatName = this.getFieldValue(row, [
-          'categoryid',
-          'category_id',
-          'category',
-        ]);
+        const rawCatName = row.rawCategory;
         if (rawCatName && rawCatName.trim()) {
           const newCat = await this.prisma.catagorie.create({
             data: {
@@ -537,133 +796,18 @@ export class LeadService {
         } else {
           errors.push({
             row: rowNum,
-            error: `Row ${rowNum}: Category '${categoryId || 'N/A'}' not found. Please provide a category or defaultCategoryId.`,
+            error: `Row ${rowNum}: Category '${categoryId || 'N/A'}' not found. Please provide a category or select a Default Category.`,
           });
           continue;
         }
       }
 
-      // খ. ফিল্ডগুলো রিড করা
-      const rawSaleDate = this.getFieldValue(row, [
-        'saledate',
-        'sale_date',
-        'auctiondate',
-        'auction_date',
-        'date',
-      ]);
-      let saleDate: Date | undefined;
-      if (rawSaleDate) {
-        const d = new Date(rawSaleDate);
-        if (!isNaN(d.getTime())) {
-          saleDate = d;
-        }
-      }
-
-      const stage = this.getFieldValue(row, [
-        'stage',
-        'foreclosurestage',
-        'foreclosure_stage',
-      ]);
-      const mortgageInformation = this.getFieldValue(row, [
-        'mortgageinformation',
-        'mortgage_information',
-        'mortgage',
-      ]);
-      const source =
-        this.getFieldValue(row, ['source']) ||
-        file.originalname ||
-        'Spreadsheet Import';
-      const rawAvailability = (
-        this.getFieldValue(row, ['availability']) || 'SHARED'
-      ).toUpperCase();
-      const availability = ['SHARED', 'EXCLUSIVE', 'BOTH'].includes(
-        rawAvailability,
-      )
-        ? (rawAvailability as any)
-        : 'SHARED';
-
-      const sharedLimit = this.parseNumber(
-        this.getFieldValue(row, ['sharedlimit', 'shared_limit']),
+      // খ. ক্লাসিফিকেশন যাচাই (ঠিকানা + ফোন/ইমেইল থাকলে SELLABLE, না থাকলে NEEDS_REVIEW)
+      const hasAddress = Boolean(
+        row.propertyAddress && row.city && (row.state || row.zipcode),
       );
-      const status = this.getFieldValue(row, ['status']) || 'ACTIVE';
-      const propertyType = this.getFieldValue(row, [
-        'propertytype',
-        'property_type',
-        'type',
-      ]);
-      const propertyAddress = this.getFieldValue(row, [
-        'propertyaddress',
-        'property_address',
-        'address',
-        'street',
-      ]);
-      const unitNumber = this.getFieldValue(row, [
-        'unitnumber',
-        'unit_number',
-        'unit',
-        'apt',
-      ]);
-      const city = this.getFieldValue(row, ['city']);
-      const state = this.getFieldValue(row, ['state']);
-      const zipcode = this.getFieldValue(row, ['zipcode', 'zip', 'postalcode']);
-      const county = this.getFieldValue(row, ['county']);
-
-      const estValue = this.parseNumber(
-        this.getFieldValue(row, [
-          'estvalue',
-          'est_value',
-          'value',
-          'estimatedvalue',
-        ]),
-      );
-      const estEquity = this.parseNumber(
-        this.getFieldValue(row, [
-          'estequity',
-          'est_equity',
-          'equity',
-          'estimatedequity',
-        ]),
-      );
-      const mortgageBalance = this.parseNumber(
-        this.getFieldValue(row, [
-          'mortgagebalance',
-          'mortgage_balance',
-          'loanbalance',
-        ]),
-      );
-
-      const firstName = this.getFieldValue(row, ['firstname', 'first_name']);
-      const lastName = this.getFieldValue(row, ['lastname', 'last_name']);
-      const propertyImage = this.getFieldValue(row, [
-        'propertyimage',
-        'property_image',
-        'image',
-        'imageurl',
-      ]);
-
-      const rawPhones = this.getFieldValue(row, [
-        'phonenumbers',
-        'phone_numbers',
-        'phones',
-        'phone',
-        'phonenumber',
-      ]);
-      const phoneNumbers = this.parseStringArray(rawPhones);
-
-      const rawEmails = this.getFieldValue(row, [
-        'emailaddresses',
-        'email_addresses',
-        'emails',
-        'email',
-        'emailaddress',
-      ]);
-      const emailAddresses = this.parseStringArray(rawEmails);
-
-      // গ. ক্লাসিফিকেশন যাচাই (ঠিকানা + ফোন/ইমেইল থাকলে SELLABLE, না থাকলে NEEDS_REVIEW)
-      const hasAddress = Boolean(propertyAddress && city && state);
       const hasContact = Boolean(
-        (phoneNumbers && phoneNumbers.length > 0) ||
-        (emailAddresses && emailAddresses.length > 0),
+        row.phoneNumbers.length > 0 || row.emailAddresses.length > 0,
       );
       const classification =
         hasAddress && hasContact ? 'SELLABLE' : 'NEEDS_REVIEW';
@@ -674,40 +818,71 @@ export class LeadService {
         needsReviewCount++;
       }
 
-      // ঘ. লিডের অবজেক্ট তৈরি
+      // গ. ৬২টি ফিল্ডসহ লিডের অবজেক্ট তৈরি
       const leadPayload = {
         categoryId,
-        saleDate,
-        stage,
-        mortgageInformation,
-        source,
-        availability,
-        sharedLimit: sharedLimit ? Math.round(sharedLimit) : undefined,
-        status,
-        propertyImage,
-        propertyType,
-        propertyAddress,
-        unitNumber,
-        city,
-        state,
-        zipcode,
-        county,
-        estValue: estValue ? Math.round(estValue) : undefined,
-        estEquity: estEquity ? Math.round(estEquity) : undefined,
-        mortgageBalance: mortgageBalance
-          ? Math.round(mortgageBalance)
-          : undefined,
-        firstName,
-        lastName,
-        phoneNumbers,
-        emailAddresses,
+        saleDate: row.saleDate,
+        stage: row.stage,
+        mortgageInformation: row.mortgageInformation,
+        source: row.source || file.originalname || 'Spreadsheet Import',
+        availability: row.availability,
+        sharedLimit: row.sharedLimit,
+        status: row.status,
+        propertyImage: row.propertyImage,
+        propertyType: row.propertyType,
+        propertyAddress: row.propertyAddress,
+        unitNumber: row.unitNumber,
+        city: row.city,
+        state: row.state,
+        zipcode: row.zipcode,
+        county: row.county,
+        estValue: row.estValue,
+        estEquity: row.estEquity,
+        mortgageBalance: row.mortgageBalance,
+        firstName: row.firstName,
+        lastName: row.lastName,
+        phoneNumbers: row.phoneNumbers,
+        emailAddresses: row.emailAddresses,
+        priority: row.priority,
+        apn: row.apn,
+        yearBuilt: row.yearBuilt,
+        whyCall: row.whyCall,
+        nodRecorded: row.nodRecorded,
+        currentDocDate: row.currentDocDate,
+        pastDueAmount: row.pastDueAmount,
+        defaultedLoanAmount: row.defaultedLoanAmount,
+        equityPercent: row.equityPercent,
+        loanAmount: row.loanAmount,
+        interestRate: row.interestRate,
+        assessedValue: row.assessedValue,
+        owner2FirstName: row.owner2FirstName,
+        owner2LastName: row.owner2LastName,
+        ownerAsRecorded: row.ownerAsRecorded,
+        mailAddress: row.mailAddress,
+        mailCity: row.mailCity,
+        mailState: row.mailState,
+        mailZip: row.mailZip,
+        addressCheck: row.addressCheck,
+        dial1Reaches: row.dial1Reaches,
+        leadLabel: row.leadLabel,
+        phoneDetails: row.phoneDetails as unknown as Prisma.InputJsonValue,
+        topContact: row.topContact,
+        owner1Match: row.owner1Match,
+        owner2Match: row.owner2Match,
+        owner1Relationship: row.owner1Relationship,
+        foundOwner1Name: row.foundOwner1Name,
+        foundOwner2Name: row.foundOwner2Name,
+        ownerAge: row.ownerAge,
+        relativesWithAges: row.relativesWithAges,
+        unprovenCells: row.unprovenCells,
+        gradeReason: row.gradeReason,
         classification,
         lastImportedAt: new Date(),
       };
 
-      // ঙ. ডুপ্লিকেট চেক (ঠিকানা ও জিপকোড মিললে আপডেট, না মিললে নতুন তৈরি)
-      const leadKey = normalizeKey(propertyAddress, zipcode);
-      const existingId = propertyAddress ? existingLeadMap.get(leadKey) : null;
+      // ঘ. ডুপ্লিকেট চেক (ঠিকানা ও জিপকোড মিললে আপডেট, না মিললে নতুন তৈরি)
+      const leadKey = normalizeKey(row.propertyAddress, row.zipcode);
+      const existingId = row.propertyAddress ? existingLeadMap.get(leadKey) : null;
 
       if (existingId) {
         await this.prisma.lead.update({
@@ -722,7 +897,7 @@ export class LeadService {
             adminId,
           },
         });
-        if (propertyAddress) {
+        if (row.propertyAddress) {
           existingLeadMap.set(leadKey, created.id);
         }
         createdCount++;
@@ -736,6 +911,13 @@ export class LeadService {
       });
     }
 
+    const mappedFields = parsed.columnMappings.filter(
+      (m) => m.status === 'mapped',
+    );
+    const missingFields = parsed.columnMappings
+      .filter((m) => m.status === 'missing')
+      .map((m) => m.label);
+
     return {
       totalRows: rows.length,
       createdCount,
@@ -744,6 +926,12 @@ export class LeadService {
       needsReviewCount,
       failedCount: errors.length,
       errors: errors.slice(0, 50),
+      mappingSummary: {
+        totalTargetFields: SPREADSHEET_62_FIELD_DEFS.length,
+        mappedFieldsCount: mappedFields.length,
+        missingFields,
+        unmatchedHeaders: parsed.unmatchedHeaders,
+      },
     };
   }
 
@@ -761,77 +949,6 @@ export class LeadService {
           : lead.category.exclusiveBasePrice,
       currency: 'USD',
     };
-  }
-
-  private parseSpreadsheetFile(
-    file: Express.Multer.File,
-  ): Record<string, any>[] {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const xlsx = require('xlsx');
-    const workbook = xlsx.read(file.buffer, { type: 'buffer' });
-    const sheetName = workbook.SheetNames[0];
-    if (!sheetName) return [];
-
-    const worksheet = workbook.Sheets[sheetName];
-    const rawRows = xlsx.utils.sheet_to_json(worksheet, {
-      defval: '',
-    }) as Record<string, any>[];
-
-    return rawRows.map((row) => {
-      const normalizedRow: Record<string, any> = {};
-      for (const [key, val] of Object.entries(row)) {
-        const cleanKey = key.toLowerCase().replace(/[^a-z0-9]/g, '');
-        normalizedRow[cleanKey] = val;
-      }
-      return normalizedRow;
-    });
-  }
-
-  private getFieldValue(
-    row: Record<string, any>,
-    possibleKeys: string[],
-  ): string | undefined {
-    for (const key of possibleKeys) {
-      const cleanKey = key.toLowerCase().replace(/[^a-z0-9]/g, '');
-      if (
-        row[cleanKey] !== undefined &&
-        row[cleanKey] !== null &&
-        String(row[cleanKey]).trim() !== ''
-      ) {
-        return String(row[cleanKey]).trim();
-      }
-    }
-    return undefined;
-  }
-
-  private parseNumber(val?: string | number): number | undefined {
-    if (val === undefined || val === null || val === '') return undefined;
-    if (typeof val === 'number') return isNaN(val) ? undefined : val;
-    // eslint-disable-next-line no-useless-escape
-    const cleanStr = String(val).replace(/[\$,]/g, '').trim();
-    const num = Number(cleanStr);
-    return isNaN(num) ? undefined : num;
-  }
-
-  private parseStringArray(val?: any): string[] {
-    if (!val) return [];
-    if (Array.isArray(val))
-      return val.map((s) => String(s).trim()).filter(Boolean);
-    const str = String(val).trim();
-    if (!str) return [];
-    if (str.startsWith('[') && str.endsWith(']')) {
-      try {
-        const parsed = JSON.parse(str);
-        if (Array.isArray(parsed))
-          return parsed.map((s) => String(s).trim()).filter(Boolean);
-      } catch {
-        // Fall back to splitting
-      }
-    }
-    return str
-      .split(/[,;\n]/)
-      .map((s) => s.trim())
-      .filter(Boolean);
   }
 
   async leadOverview() {

@@ -68,6 +68,29 @@ export class LeadController {
     };
   }
 
+  @Post('bulk-upload/preview')
+  @ApiOperation({
+    summary: 'Preview and validate spreadsheet column mappings before bulk import',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBearerAuth('access-token')
+  @UseInterceptors(FileInterceptor('file', fileUpload.documentUploadConfig))
+  @HttpCode(HttpStatus.OK)
+  async previewBulkUploadLeads(
+    @Body() bulkUploadLeadDto: BulkUploadLeadDto,
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    const result = await this.leadService.previewBulkUploadLeads(
+      file,
+      bulkUploadLeadDto.defaultCategoryId,
+    );
+
+    return {
+      message: `Preview parsed ${result.totalRows} row(s) (${result.mappedFieldsCount}/${result.totalTargetFields} fields mapped)`,
+      data: result,
+    };
+  }
+
   @Post('bulk-upload')
   @ApiOperation({
     summary: 'Bulk upload leads from CSV or Excel (.xlsx, .xls) file',

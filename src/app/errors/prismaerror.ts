@@ -38,12 +38,28 @@ export function handlePrismaError(
 
       // Foreign key constraint violation
       case 'P2003': {
-        const field = (err.meta?.field_name as string) ?? 'unknown field';
+        const driverCause = (
+          err.meta?.driverAdapterError as
+            | { cause?: { constraint?: string } }
+            | undefined
+        )?.cause;
+        const messageConstraint = err.message.match(
+          /constraint:\s*`?([^`\s]+)`?/i,
+        )?.[1];
+        const field =
+          (err.meta?.field_name as string) ??
+          (err.meta?.constraint as string) ??
+          driverCause?.constraint ??
+          messageConstraint ??
+          'unknown field';
         return {
           statusCode: HttpStatus.BAD_REQUEST,
-          message: 'Related Record Not Found',
+          message: 'Foreign Key Constraint Violation',
           errorSources: [
-            { path: field, message: `Related record not found for: ${field}` },
+            {
+              path: field,
+              message: `Related record missing or still in use for: ${field}`,
+            },
           ],
         };
       }

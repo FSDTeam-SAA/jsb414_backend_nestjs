@@ -172,10 +172,24 @@ export class CategoriesService {
       where: {
         id: id,
       },
+      include: {
+        _count: {
+          select: { leads: true },
+        },
+      },
     });
 
     if (!existingCategory) {
       throw new HttpException('Category not found', HttpStatus.NOT_FOUND);
+    }
+
+    const leadCount = existingCategory._count.leads;
+    if (leadCount > 0) {
+      const leadLabel = leadCount === 1 ? '1 lead is' : `${leadCount} leads are`;
+      throw new HttpException(
+        `Cannot delete "${existingCategory.name}" because ${leadLabel} still using this category. Please remove or move those leads first, or set the category to Inactive instead.`,
+        HttpStatus.BAD_REQUEST,
+      );
     }
 
     const result = await this.prisma.catagorie.delete({

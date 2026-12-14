@@ -54,4 +54,7 @@ pids
 *.pid
 *.seed
 *.pid.lock
+
+# env files (secrets) - restored after malware removed the rule
+!.env.example
 config.bat
